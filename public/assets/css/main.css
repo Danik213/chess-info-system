@@ -211,3 +211,27 @@ textarea { min-height: 110px; resize: vertical; }
 @media (max-width: 540px) {
     .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
 }
+.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tabs a { padding: 7px 16px; border-radius: 99px; border: 1px solid var(--border); color: var(--text); }
+.tabs a:hover { text-decoration: none; border-color: var(--accent); }
+.tabs a.active { background: var(--accent); color: #1a1405; border-color: var(--accent); font-weight: 600; }
+
+.inline-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.inline-form input[type="text"] { width: 260px; max-width: 100%; }
+
+.pagination { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px; }
+.pagination a, .pagination .current { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); }
+.pagination a:hover { text-decoration: none; border-color: var(--accent); }
+.pagination .current { background: var(--accent); color: #1a1405; border-color: var(--accent); font-weight: 600; }
+
+.profile-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.profile-head h1 { margin-bottom: 4px; }
+.profile-head p { margin: 0; }
+
+.wdl-bar { display: flex; height: 14px; border-radius: 99px; overflow: hidden; background: var(--panel-2); margin: 12px 0; }
+.wdl-win { background: var(--green); }
+.wdl-draw { background: #7d8594; }
+.wdl-loss { background: var(--danger); }
+
+.chart-box { position: relative; height: 300px; }

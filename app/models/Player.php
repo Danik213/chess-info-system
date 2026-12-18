@@ -1,0 +1,128 @@
+<?php
+declare(strict_types=1);
+
+class Player extends Model
+{
+    protected static string $table = 'players';
+    protected static array $fillable = [
+        'lichess_id', 'username', 'title', 'country',
+        'rating_bullet', 'rating_blitz', 'rating_rapid', 'rating_classical',
+        'games_total', 'wins', 'draws', 'losses', 'user_id',
+    ];
+
+    public const SPEEDS = ['bullet', 'blitz', 'rapid', 'classical'];
+
+   
+    public static function ranking(string $speed, string $search, int $page, int $perPage): array
+    {
+        $speed = in_array($speed, self::SPEEDS, true) ? $speed : 'rapid';
+        $col = 'rating_' . $speed; // назва колонки береться лише з білого списку
+
+        $where = "`{$col}` IS NOT NULL";
+        $params = [];
+
+        if ($search !== '') {
+            $where .= ' AND username LIKE ?';
+            $params[] = '%' . addcslashes($search, '%_\\') . '%';
+        }
+
+        $total = (int) Database::fetchValue("SELECT COUNT(*) FROM players WHERE {$where}", $params);
+        $offset = max(0, ($page - 1) * $perPage);
+
+        $rows = Database::fetchAll(
+            "SELECT id, username, title, country, `{$col}` AS rating, games_total, wins, draws, losses
+             FROM players
+             WHERE {$where}
+             ORDER BY `{$col}` DESC, id ASC
+             LIMIT " . (int) $perPage . ' OFFSET ' . (int) $offset,
+            $params
+        );
+
+        return ['rows' => $rows, 'total' => $total, 'speed' => $speed, 'offset' => $offset];
+    }
+
+   
+    public static function upsertFromLichess(array $d): int
+    {
+        Database::run(
+            'INSERT INTO players
+                (lichess_id, username, title, country, rating_bullet, rating_blitz, rating_rapid,
+                 rating_classical, games_total, wins, draws, losses)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                username = VALUES(username), title = VALUES(title), country = VALUES(country),
+                rating_bullet = VALUES(rating_bullet), rating_blitz = VALUES(rating_blitz),
+                rating_rapid = VALUES(rating_rapid), rating_classical = VALUES(rating_classical),
+                games_total = VALUES(games_total), wins = VALUES(wins),
+                draws = VALUES(draws), losses = VALUES(losses)',
+            [
+                $d['lichess_id'], $d['username'], $d['title'], $d['country'],
+                $d['rating_bullet'], $d['rating_blitz'], $d['rating_rapid'], $d['rating_classical'],
+                $d['games_total'], $d['wins'], $d['draws'], $d['losses'],
+            ]
+        );
+
+        return (int) Database::fetchValue('SELECT id FROM players WHERE lichess_id = ?', [$d['lichess_id']]);
+    }
+
+   
+    public static function openingStats(int $id, int $limit = 6): array
+    {
+        return Database::fetchAll(
+            "SELECT COALESCE(opening_name, 'Не визначено') AS name, eco,
+                    COUNT(*) AS games,
+                    SUM(CASE WHEN (white_player_id = ? AND result = '1-0')
+                              OR (black_player_id = ? AND result = '0-1') THEN 1 ELSE 0 END) AS wins,
+                    SUM(CASE WHEN result = '1/2-1/2' THEN 1 ELSE 0 END) AS draws
+             FROM games
+             WHERE white_player_id = ? OR black_player_id = ?
+             GROUP BY opening_name, eco
+             ORDER BY games DESC, name ASC
+             LIMIT " . (int) $limit,
+            [$id, $id, $id, $id]
+        );
+    }
+
+   
+    public static function recentGames(int $id, int $limit = 10): array
+    {
+        return Database::fetchAll(
+            'SELECT g.id, g.result, g.speed, g.opening_name, g.played_at,
+                    g.white_player_id, g.black_player_id,
+                    w.username AS white_name, b.username AS black_name
+             FROM games g
+             JOIN players w ON w.id = g.white_player_id
+             JOIN players b ON b.id = g.black_player_id
+             WHERE g.white_player_id = ? OR g.black_player_id = ?
+             ORDER BY g.played_at DESC
+             LIMIT ' . (int) $limit,
+            [$id, $id]
+        );
+    }
+
+
+    public static function ratingHistory(int $id): array
+    {
+        $rows = Database::fetchAll(
+            'SELECT played_at, speed, white_player_id, white_rating, black_rating
+             FROM games
+             WHERE white_player_id = ? OR black_player_id = ?
+             ORDER BY played_at ASC',
+            [$id, $id]
+        );
+
+        $history = [];
+        foreach ($rows as $r) {
+            $rating = (int) $r['white_player_id'] === $id ? $r['white_rating'] : $r['black_rating'];
+            if ($rating !== null) {
+                $history[] = [
+                    'played_at' => $r['played_at'],
+                    'speed'     => $r['speed'],
+                    'rating'    => (int) $rating,
+                ];
+            }
+        }
+
+        return $history;
+    }
+}
