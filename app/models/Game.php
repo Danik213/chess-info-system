@@ -12,7 +12,7 @@ class Game extends Model
         'moves', 'termination', 'played_at',
     ];
 
-    /** Додати партію; якщо така вже є (платформа + зовнішній id), нічого не робить. true = додано. */
+   
     public static function insertIgnore(array $game): bool
     {
         $sql = 'INSERT IGNORE INTO games (' . implode(', ', self::COLUMNS) . ') VALUES ('
@@ -21,5 +21,80 @@ class Game extends Model
         $stmt = Database::run($sql, array_map(fn(string $c) => $game[$c] ?? null, self::COLUMNS));
 
         return $stmt->rowCount() > 0;
+    }
+
+    
+    public static function search(array $f, int $page, int $perPage): array
+    {
+        $where = ['1 = 1'];
+        $params = [];
+
+        if (in_array($f['speed'] ?? '', Player::SPEEDS, true)) {
+            $where[] = 'g.speed = ?';
+            $params[] = $f['speed'];
+        }
+
+        if (in_array($f['result'] ?? '', ['1-0', '0-1', '1/2-1/2'], true)) {
+            $where[] = 'g.result = ?';
+            $params[] = $f['result'];
+        }
+
+        if (isset(Player::PLATFORMS[$f['platform'] ?? ''])) {
+            $where[] = 'g.platform = ?';
+            $params[] = $f['platform'];
+        }
+
+        if (!empty($f['opening_id'])) {
+            $where[] = 'g.opening_id = ?';
+            $params[] = (int) $f['opening_id'];
+        }
+
+        if (!empty($f['player_id'])) {
+            $where[] = '(g.white_player_id = ? OR g.black_player_id = ?)';
+            $params[] = (int) $f['player_id'];
+            $params[] = (int) $f['player_id'];
+        }
+
+        $q = trim((string) ($f['q'] ?? ''));
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $where[] = '(w.username LIKE ? OR b.username LIKE ?)';
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        $from = 'FROM games g
+                 JOIN players w ON w.id = g.white_player_id
+                 JOIN players b ON b.id = g.black_player_id
+                 WHERE ' . implode(' AND ', $where);
+
+        $total = (int) Database::fetchValue('SELECT COUNT(*) ' . $from, $params);
+        $offset = max(0, ($page - 1) * $perPage);
+
+        $rows = Database::fetchAll(
+            'SELECT g.id, g.platform, g.result, g.speed, g.opening_id, g.opening_name, g.eco, g.played_at,
+                    g.white_rating, g.black_rating, g.white_player_id, g.black_player_id,
+                    w.username AS white_name, b.username AS black_name '
+            . $from
+            . ' ORDER BY g.played_at DESC, g.id DESC LIMIT ' . (int) $perPage . ' OFFSET ' . (int) $offset,
+            $params
+        );
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
+   
+    public static function findFull(int $id): ?array
+    {
+        return Database::fetchOne(
+            'SELECT g.*, w.username AS white_name, w.title AS white_title,
+                    b.username AS black_name, b.title AS black_title
+             FROM games g
+             JOIN players w ON w.id = g.white_player_id
+             JOIN players b ON b.id = g.black_player_id
+             WHERE g.id = ?
+             LIMIT 1',
+            [$id]
+        );
     }
 }

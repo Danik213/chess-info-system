@@ -113,9 +113,10 @@ $profileUrl = $player['platform'] === 'chesscom'
         </div>
     </div>
 
-    <div class="card">
-        <h2>Останні партії</h2>
-        <div class="table-wrap">
+          <div class="section-head">
+            <h2>Останні партії</h2>
+            <a href="<?= e(url('/games?player=' . $player['id'])) ?>">Усі →</a>
+        </div>
             <table>
                 <thead>
                     <tr><th>Суперник</th><th>Результат</th><th>Дата</th></tr>

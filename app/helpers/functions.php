@@ -182,3 +182,19 @@ function nav_active(string $prefix): string
 
     return str_starts_with($path, $prefix) ? 'active' : '';
 }
+
+function termination_label(string $value): string
+{
+    return match (strtolower($value)) {
+        'mate', 'checkmated'                               => 'Мат',
+        'resign', 'resigned'                               => 'Здача',
+        'outoftime', 'timeout', 'timevsinsufficient'       => 'Перевищення часу',
+        'draw', 'agreed'                                   => 'Нічия за згодою',
+        'stalemate'                                        => 'Пат',
+        'repetition'                                       => 'Триразове повторення',
+        'insufficient'                                     => 'Недостатньо матеріалу',
+        '50move'                                           => 'Правило 50 ходів',
+        'abandoned'                                        => 'Гравець залишив партію',
+        default                                            => '',
+    };
+}
