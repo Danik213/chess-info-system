@@ -97,4 +97,11 @@ class Game extends Model
             [$id]
         );
     }
+    public static function findByExternal(string $platform, string $externalId): ?array
+    {
+        return Database::fetchOne(
+            'SELECT * FROM games WHERE platform = ? AND external_id = ? LIMIT 1',
+            [$platform, $externalId]
+        );
+    }
 }

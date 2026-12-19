@@ -64,6 +64,7 @@ $router->post('/account/import', 'AccountController@import', ['auth' => true]);
 $router->post('/account/import/game', 'AccountController@importGame', ['auth' => true]);
 $router->get('/account/games', 'AccountController@games', ['auth' => true]);
 $router->post('/account/games/{id}/note', 'AccountController@saveNote', ['auth' => true]);
+$router->post('/account/games/{id}/remove', 'AccountController@removeSaved', ['auth' => true]);
 $router->get('/account/clubs', 'AccountController@clubs', ['auth' => true]);
 
 

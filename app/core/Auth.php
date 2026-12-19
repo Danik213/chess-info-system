@@ -127,4 +127,12 @@ final class Auth
     }
 
     private function __construct() {}
+        
+    public static function refresh(array $user): void
+    {
+        if (self::check()) {
+            $_SESSION['user']['username'] = $user['username'];
+            $_SESSION['user']['email'] = $user['email'];
+        }
+    }
 }

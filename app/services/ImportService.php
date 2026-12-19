@@ -1,18 +1,20 @@
 <?php
 declare(strict_types=1);
-
-/** Імпорт партій гравця з Lichess або Chess.com у нашу БД (кешування зовнішніх даних) */
 final class ImportService
 {
-    /**
-     * @return array{fetched: int, added: int, skipped: int}
-     */
+
     public static function importPlayerGames(array $player, int $limit): array
     {
         $games = $player['platform'] === 'chesscom'
             ? ChessComClient::getGames($player['external_id'], $limit)
             : LichessClient::getGames($player['external_id'], $limit);
 
+        return self::importGames($player['platform'], $games);
+    }
+
+    
+    public static function importGames(string $platform, array $games): array
+    {
         $pdo = Database::connection();
         $pdo->beginTransaction();
 
@@ -22,8 +24,8 @@ final class ImportService
 
         try {
             foreach ($games as $g) {
-                $whiteId = self::playerId($player['platform'], $g['white'], $cache);
-                $blackId = self::playerId($player['platform'], $g['black'], $cache);
+                $whiteId = self::playerId($platform, $g['white'], $cache);
+                $blackId = self::playerId($platform, $g['black'], $cache);
 
                 if ($whiteId === $blackId) {
                     $skipped++;
@@ -33,7 +35,7 @@ final class ImportService
                 [$whiteLeft, $blackLeft] = self::lastClocks($g['clocks']);
 
                 $inserted = Game::insertIgnore([
-                    'platform'        => $player['platform'],
+                    'platform'        => $platform,
                     'external_id'     => $g['external_id'],
                     'white_player_id' => $whiteId,
                     'black_player_id' => $blackId,
@@ -65,7 +67,7 @@ final class ImportService
         return ['fetched' => count($games), 'added' => $added, 'skipped' => $skipped];
     }
 
-    /** id гравця в нашій БД (суперник створюється «заготовкою», якщо його ще немає) */
+    
     private static function playerId(string $platform, array $side, array &$cache): int
     {
         $key = $platform . '|' . $side['external_id'];
@@ -77,10 +79,7 @@ final class ImportService
         return $cache[$key];
     }
 
-    /**
-     * Залишок часу на годинниках у кінці партії (сек): [білі, чорні].
-     * Список годинників іде по ходах: білий, чорний, білий...
-     */
+
     private static function lastClocks(array $clocks): array
     {
         $n = count($clocks);

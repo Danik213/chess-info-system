@@ -1,7 +1,7 @@
 <?php
 /** @var string $pageTitle */
 $pageTitle = $pageTitle ?? Env::get('APP_NAME', 'Chess Info System');
-$user = Auth::user();
+$authUser = Auth::user(); // окрема назва, щоб не перезаписувати змінні сторінки
 ?>
 <!DOCTYPE html>
 <html lang="uk">
@@ -29,7 +29,7 @@ $user = Auth::user();
             <a href="<?= e(url('/clubs')) ?>" class="<?= nav_active('/clubs') ?>">Клуби</a>
             <a href="<?= e(url('/compare')) ?>" class="<?= nav_active('/compare') ?>">Порівняння</a>
 
-            <?php if ($user): ?>
+            <?php if ($authUser): ?>
                 <a href="<?= e(url('/passport')) ?>" class="nav-accent <?= nav_active('/passport') ?>">★ Паспорт</a>
                 <?php if (Auth::isModerator()): ?>
                     <a href="<?= e(url('/moderator')) ?>" class="<?= nav_active('/moderator') ?>">Модерація</a>
@@ -37,7 +37,7 @@ $user = Auth::user();
                 <?php if (Auth::isAdmin()): ?>
                     <a href="<?= e(url('/admin/users')) ?>" class="<?= nav_active('/admin') ?>">Адмін</a>
                 <?php endif; ?>
-                <a href="<?= e(url('/account')) ?>" class="<?= nav_active('/account') ?>"><?= e($user['username']) ?></a>
+                <a href="<?= e(url('/account')) ?>" class="<?= nav_active('/account') ?>"><?= e($authUser['username']) ?></a>
                 <form action="<?= e(url('/logout')) ?>" method="post" class="nav-form">
                     <?= Csrf::field() ?>
                     <button type="submit" class="btn btn-outline btn-sm">Вийти</button>

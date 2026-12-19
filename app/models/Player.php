@@ -208,4 +208,24 @@ class Player extends Model
             [$platform, mb_substr($externalId, 0, 40)]
         );
     }
+       
+    public static function forUser(int $userId): array
+    {
+        return Database::fetchAll(
+            'SELECT id, platform, username, title, rating_bullet, rating_blitz, rating_rapid, games_total
+             FROM players
+             WHERE user_id = ?
+             ORDER BY platform ASC, username ASC',
+            [$userId]
+        );
+    }
+
+    /** Прив'язати гравця до акаунта (якщо він ще не прив'язаний до когось іншого) */
+    public static function linkToUser(int $playerId, int $userId): void
+    {
+        Database::run(
+            'UPDATE players SET user_id = ? WHERE id = ? AND (user_id IS NULL OR user_id = ?)',
+            [$userId, $playerId, $userId]
+        );
+    }
 }

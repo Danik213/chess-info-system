@@ -302,3 +302,4 @@ textarea { min-height: 110px; resize: vertical; }
 @media (max-width: 860px) {
     .game-layout { grid-template-columns: 1fr; }
 }
+.stack { display: grid; gap: 16px; }

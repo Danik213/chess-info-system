@@ -1,12 +1,12 @@
 <?php
 declare(strict_types=1);
 
-/** Клієнт Lichess API. Методи кидають RuntimeException з текстом, зрозумілим користувачеві. */
+
 final class LichessClient
 {
     private const SPEEDS = ['ultraBullet' => 'bullet', 'bullet' => 'bullet', 'blitz' => 'blitz', 'rapid' => 'rapid', 'classical' => 'classical'];
 
-    /** Профіль гравця у форматі таблиці players; null, якщо гравця немає або акаунт закрито */
+    
     public static function getUser(string $username): ?array
     {
         $raw = self::request('/user/' . rawurlencode($username));
@@ -46,7 +46,7 @@ final class LichessClient
         ];
     }
 
-    /** Історія рейтингу (Lichess зараз може повертати порожній масив) */
+   
     public static function getRatingHistory(string $username): array
     {
         $raw = self::request('/user/' . rawurlencode($username) . '/rating-history');
@@ -109,7 +109,25 @@ final class LichessClient
 
         return $games;
     }
+    public static function getGame(string $gameId): ?array
+    {
+        // експорт однієї партії живе на корені lichess.org, а не під /api
+        $root = (string) preg_replace('#/api$#', '', rtrim((string) Env::get('LICHESS_API_URL', 'https://lichess.org/api'), '/'));
 
+        $body = self::requestRaw(
+            '',
+            'application/json',
+            $root . '/game/export/' . rawurlencode($gameId) . '?moves=true&clocks=true&opening=true'
+        );
+
+        if ($body === null) {
+            return null;
+        }
+
+        $raw = json_decode($body, true);
+
+        return is_array($raw) ? self::normalizeGame($raw) : null;
+    }
     private static function normalizeGame(array $raw): ?array
     {
         $status = (string) ($raw['status'] ?? '');
@@ -185,8 +203,9 @@ final class LichessClient
         return $data;
     }
 
-    /** GET-запит; повертає тіло відповіді або null для 404 */
-    private static function requestRaw(string $path, string $accept): ?string
+    
+        /** GET-запит; повертає тіло відповіді або null для 404 */
+    private static function requestRaw(string $path, string $accept, ?string $fullUrl = null): ?string
     {
         $base = rtrim((string) Env::get('LICHESS_API_URL', 'https://lichess.org/api'), '/');
 
@@ -200,7 +219,7 @@ final class LichessClient
             $headers[] = 'Authorization: Bearer ' . $token;
         }
 
-        [$code, $body] = HttpClient::get($base . $path, $headers, 'Lichess');
+        [$code, $body] = HttpClient::get($fullUrl ?? ($base . $path), $headers, 'Lichess');
 
         if ($code === 404) {
             return null;
@@ -211,7 +230,7 @@ final class LichessClient
         }
 
         if ($code !== 200) {
-            HttpClient::log('lichess: HTTP ' . $code . ' для ' . $path);
+            HttpClient::log('lichess: HTTP ' . $code . ' для ' . ($fullUrl ?? $path));
             throw new RuntimeException('Lichess повернув помилку (код ' . $code . '). Спробуйте пізніше.');
         }
 
