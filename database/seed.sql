@@ -45,7 +45,7 @@ INSERT INTO users (username, email, password_hash, role, lichess_username) VALUE
 ('demo',      'demo@chess.test',      '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'user',      'knight_fork');
 
 
-INSERT INTO players (lichess_id, username, title, country, rating_bullet, rating_blitz, rating_rapid, rating_classical, games_total, wins, draws, losses, user_id) VALUES
+INSERT INTO players (external_id, username, title, country, rating_bullet, rating_blitz, rating_rapid, rating_classical, games_total, wins, draws, losses, user_id) VALUES
 ('knight_fork', 'knight_fork', NULL, 'UA', 1650, 1720, 1780, NULL, 420, 215, 40, 165, 3),
 ('pawn_storm',  'pawn_storm',  NULL, 'PL', 1580, 1690, 1740, 1800, 380, 170, 45, 165, NULL),
 ('rook_lift',   'rook_lift',   'FM', 'DE', 2050, 2180, 2210, 2250, 910, 520, 90, 300, NULL),
@@ -54,7 +54,7 @@ INSERT INTO players (lichess_id, username, title, country, rating_bullet, rating
 ('endgame_fox', 'endgame_fox', 'CM', 'FR', 1950, 2040, 2100, 2120, 780, 410, 95, 275, NULL);
 
 
-INSERT INTO games (lichess_id, white_player_id, black_player_id, result, speed, clock_initial, clock_increment,
+INSERT INTO games (external_id, white_player_id, black_player_id, result, speed, clock_initial, clock_increment,
                    white_time_left, black_time_left, white_rating, black_rating,
                    opening_id, opening_name, eco, moves, termination, played_at) VALUES
 ('test0001', 1, 2, '1-0', 'rapid', 600, 0, 214, 38, 1780, 1740,

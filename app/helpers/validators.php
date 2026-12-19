@@ -104,3 +104,17 @@ function validate_lichess_username(string $value, bool $required = false): ?stri
     return null;
 }
 
+function validate_nickname(string $value, bool $required = false): ?string
+{
+    $value = trim($value);
+
+    if ($value === '') {
+        return $required ? 'Введіть нікнейм гравця.' : null;
+    }
+
+    if (!preg_match('/^[A-Za-z0-9_-]{2,30}$/', $value)) {
+        return 'Нікнейм гравця: 2-30 символів, лише латиниця, цифри, «_» і «-».';
+    }
+
+    return null;
+}

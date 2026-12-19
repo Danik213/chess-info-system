@@ -7,7 +7,7 @@ USE chess_system;
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS comments, saved_games, tournament_results, tournaments,
-    club_members, clubs, games, openings, players, password_resets, users;
+    club_members, clubs, games, openings, rating_history, players, password_resets, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
 
@@ -18,6 +18,7 @@ CREATE TABLE users (
     password_hash    VARCHAR(255) NOT NULL,
     role             ENUM('user', 'moderator', 'admin') NOT NULL DEFAULT 'user',
     lichess_username VARCHAR(40)  NULL,
+    chesscom_username VARCHAR(40) NULL,
     is_active        TINYINT(1)   NOT NULL DEFAULT 1,
     created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -37,7 +38,8 @@ CREATE TABLE password_resets (
 
 CREATE TABLE players (
     id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    lichess_id     VARCHAR(40)  NOT NULL UNIQUE,
+    platform       ENUM('lichess', 'chesscom') NOT NULL DEFAULT 'lichess',
+    external_id    VARCHAR(40)  NOT NULL,
     username       VARCHAR(40)  NOT NULL,
     title          VARCHAR(10)  NULL,
     country        VARCHAR(5)   NULL,
@@ -51,10 +53,21 @@ CREATE TABLE players (
     losses         INT UNSIGNED NOT NULL DEFAULT 0,
     user_id        INT UNSIGNED NULL,
     updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_player_platform (platform, external_id),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_players_username (username)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS rating_history (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    player_id   INT UNSIGNED NOT NULL,
+    speed       ENUM('bullet', 'blitz', 'rapid', 'classical') NOT NULL,
+    recorded_on DATE NOT NULL,
+    rating      SMALLINT UNSIGNED NOT NULL,
+    UNIQUE KEY uq_rating_point (player_id, speed, recorded_on),
+    FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE,
+    INDEX idx_rating_player (player_id, recorded_on)
+) ENGINE=InnoDB;
 
 CREATE TABLE openings (
     id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -69,7 +82,8 @@ CREATE TABLE openings (
 
 CREATE TABLE games (
     id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    lichess_id      VARCHAR(12)  NOT NULL UNIQUE,
+    platform        ENUM('lichess', 'chesscom') NOT NULL DEFAULT 'lichess',
+    external_id     VARCHAR(40)  NOT NULL,
     white_player_id INT UNSIGNED NOT NULL,
     black_player_id INT UNSIGNED NOT NULL,
     result          ENUM('1-0', '0-1', '1/2-1/2') NOT NULL,
@@ -87,6 +101,7 @@ CREATE TABLE games (
     termination     VARCHAR(30)  NULL,
     played_at       DATETIME     NOT NULL,
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_game_platform (platform, external_id),
     FOREIGN KEY (white_player_id) REFERENCES players(id) ON DELETE CASCADE,
     FOREIGN KEY (black_player_id) REFERENCES players(id) ON DELETE CASCADE,
     FOREIGN KEY (opening_id) REFERENCES openings(id) ON DELETE SET NULL,

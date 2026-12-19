@@ -4,22 +4,28 @@ declare(strict_types=1);
 class Player extends Model
 {
     protected static string $table = 'players';
-    protected static array $fillable = [
-        'lichess_id', 'username', 'title', 'country',
+        protected static array $fillable = [
+        'platform', 'external_id', 'username', 'title', 'country',
         'rating_bullet', 'rating_blitz', 'rating_rapid', 'rating_classical',
         'games_total', 'wins', 'draws', 'losses', 'user_id',
     ];
 
     public const SPEEDS = ['bullet', 'blitz', 'rapid', 'classical'];
-
+    public const PLATFORMS = ['lichess' => 'Lichess', 'chesscom' => 'Chess.com'];
    
-    public static function ranking(string $speed, string $search, int $page, int $perPage): array
+        /** Рейтинг гравців для обраного контролю часу, з пошуком, платформою і пагінацією */
+    public static function ranking(string $speed, string $search, int $page, int $perPage, string $platform = ''): array
     {
         $speed = in_array($speed, self::SPEEDS, true) ? $speed : 'rapid';
         $col = 'rating_' . $speed; // назва колонки береться лише з білого списку
 
         $where = "`{$col}` IS NOT NULL";
         $params = [];
+
+        if (isset(self::PLATFORMS[$platform])) {
+            $where .= ' AND platform = ?';
+            $params[] = $platform;
+        }
 
         if ($search !== '') {
             $where .= ' AND username LIKE ?';
@@ -30,7 +36,7 @@ class Player extends Model
         $offset = max(0, ($page - 1) * $perPage);
 
         $rows = Database::fetchAll(
-            "SELECT id, username, title, country, `{$col}` AS rating, games_total, wins, draws, losses
+            "SELECT id, platform, username, title, country, `{$col}` AS rating, games_total, wins, draws, losses
              FROM players
              WHERE {$where}
              ORDER BY `{$col}` DESC, id ASC
@@ -41,28 +47,32 @@ class Player extends Model
         return ['rows' => $rows, 'total' => $total, 'speed' => $speed, 'offset' => $offset];
     }
 
-   
-    public static function upsertFromLichess(array $d): int
+    /** Створити гравця або оновити наявного (за платформою й зовнішнім id). Повертає id. */
+    public static function upsertFromPlatform(array $d): int
     {
         Database::run(
             'INSERT INTO players
-                (lichess_id, username, title, country, rating_bullet, rating_blitz, rating_rapid,
+                (platform, external_id, username, title, country, rating_bullet, rating_blitz, rating_rapid,
                  rating_classical, games_total, wins, draws, losses)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
                 username = VALUES(username), title = VALUES(title), country = VALUES(country),
                 rating_bullet = VALUES(rating_bullet), rating_blitz = VALUES(rating_blitz),
                 rating_rapid = VALUES(rating_rapid), rating_classical = VALUES(rating_classical),
                 games_total = VALUES(games_total), wins = VALUES(wins),
-                draws = VALUES(draws), losses = VALUES(losses)',
+                draws = VALUES(draws), losses = VALUES(losses),
+                updated_at = CURRENT_TIMESTAMP',
             [
-                $d['lichess_id'], $d['username'], $d['title'], $d['country'],
+                $d['platform'], $d['external_id'], $d['username'], $d['title'], $d['country'],
                 $d['rating_bullet'], $d['rating_blitz'], $d['rating_rapid'], $d['rating_classical'],
                 $d['games_total'], $d['wins'], $d['draws'], $d['losses'],
             ]
         );
 
-        return (int) Database::fetchValue('SELECT id FROM players WHERE lichess_id = ?', [$d['lichess_id']]);
+        return (int) Database::fetchValue(
+            'SELECT id FROM players WHERE platform = ? AND external_id = ?',
+            [$d['platform'], $d['external_id']]
+        );
     }
 
    
@@ -124,5 +134,59 @@ class Player extends Model
         }
 
         return $history;
+    }
+        
+    public static function saveRatingHistory(int $playerId, array $points): void
+    {
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+
+        try {
+            Database::run('DELETE FROM rating_history WHERE player_id = ?', [$playerId]);
+
+            foreach (array_chunk($points, 500) as $chunk) {
+                $marks = implode(', ', array_fill(0, count($chunk), '(?, ?, ?, ?)'));
+                $params = [];
+
+                foreach ($chunk as $p) {
+                    array_push($params, $playerId, $p['speed'], $p['date'], $p['rating']);
+                }
+
+                Database::run(
+                    "INSERT IGNORE INTO rating_history (player_id, speed, recorded_on, rating) VALUES {$marks}",
+                    $params
+                );
+            }
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public static function chartSeries(int $id): array
+    {
+        $rows = Database::fetchAll(
+            'SELECT speed, recorded_on, rating FROM rating_history WHERE player_id = ? ORDER BY recorded_on ASC',
+            [$id]
+        );
+
+        $series = [];
+        foreach ($rows as $r) {
+            $series[$r['speed']][] = [$r['recorded_on'], (int) $r['rating']];
+        }
+
+        if ($series !== []) {
+            return $series;
+        }
+
+        foreach (self::ratingHistory($id) as $h) {
+            if (in_array($h['speed'], self::SPEEDS, true)) {
+                $series[$h['speed']][] = [substr($h['played_at'], 0, 10), $h['rating']];
+            }
+        }
+
+        return $series;
     }
 }

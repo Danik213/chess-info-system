@@ -3,7 +3,7 @@
 <footer class="site-footer">
     <div class="container footer-inner">
         <span>♞ ChessPassport: інформаційна система для шахістів</span>
-        <span class="muted">Дані партій: Lichess · Курсова робота, НУ «Львівська політехніка»</span>
+                <span class="muted">Дані: Lichess, Chess.com · Система не афілійована з цими платформами»</span>
     </div>
 </footer>
 

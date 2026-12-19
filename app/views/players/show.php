@@ -9,24 +9,32 @@ $winP  = percent((int) $player['wins'], $total);
 $drawP = percent((int) $player['draws'], $total);
 $lossP = percent((int) $player['losses'], $total);
 ?>
+<?php
+$platformName = Player::PLATFORMS[$player['platform']] ?? $player['platform'];
+$profileUrl = $player['platform'] === 'chesscom'
+    ? 'https://www.chess.com/member/' . rawurlencode($player['username'])
+    : 'https://lichess.org/@/' . rawurlencode($player['external_id']);
+?>
 <div class="profile-head">
     <div>
         <h1>
             <?= e($player['username']) ?>
             <?php if ($player['title']): ?><span class="badge badge-gold"><?= e($player['title']) ?></span><?php endif; ?>
+            <span class="badge"><?= e($platformName) ?></span>
         </h1>
         <p class="muted">
             <?php if ($player['country']): ?>Країна: <?= e($player['country']) ?> · <?php endif; ?>
             Дані оновлено: <?= e(format_date($player['updated_at'])) ?> ·
-            <a href="https://lichess.org/@/<?= e(rawurlencode($player['lichess_id'])) ?>" target="_blank" rel="noopener">Профіль на Lichess ↗</a>
+            <a href="<?= e($profileUrl) ?>" target="_blank" rel="noopener">Профіль на <?= e($platformName) ?> ↗</a>
         </p>
     </div>
 
     <?php if (Auth::check()): ?>
         <form action="<?= e(url('/players/lookup')) ?>" method="post">
             <?= Csrf::field() ?>
+            <input type="hidden" name="platform" value="<?= e($player['platform']) ?>">
             <input type="hidden" name="username" value="<?= e($player['username']) ?>">
-            <button type="submit" class="btn btn-outline btn-sm">Оновити з Lichess</button>
+            <button type="submit" class="btn btn-outline btn-sm">Оновити з <?= e($platformName) ?></button>
         </form>
     <?php endif; ?>
 </div>
@@ -62,12 +70,17 @@ $lossP = percent((int) $player['losses'], $total);
 
 <section class="card section">
     <h2>Динаміка рейтингу</h2>
-    <?php if (count($chart['labels']) >= 2): ?>
+    <?php if ($chart['count'] >= 2): ?>
+        <div class="tabs" id="chartTabs" style="margin-bottom:14px">
+            <?php foreach ($chart['datasets'] as $d): ?>
+                <a href="#" data-speed="<?= e($d['speed']) ?>"><?= e($d['label']) ?></a>
+            <?php endforeach; ?>
+        </div>
         <div class="chart-box">
             <canvas id="ratingChart" data-chart="<?= e(json_encode($chart, JSON_UNESCAPED_UNICODE)) ?>"></canvas>
         </div>
     <?php else: ?>
-        <p class="muted">Для графіка потрібно щонайменше дві партії гравця в базі.</p>
+        <p class="muted">Недостатньо даних для графіка. Натисніть «Оновити з Lichess», щоб завантажити історію рейтингу.</p>
     <?php endif; ?>
 </section>
 
@@ -133,7 +146,7 @@ $lossP = percent((int) $player['losses'], $total);
     </div>
 </section>
 
-<?php if (count($chart['labels']) >= 2): ?>
+<?php if ($chart['count'] >= 2): ?>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="<?= e(asset('js/charts.js')) ?>"></script>
 <?php endif; ?>

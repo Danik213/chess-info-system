@@ -17,7 +17,11 @@ function url(string $path = '/'): string
 
 function asset(string $path): string
 {
-    return url('/assets/' . ltrim($path, '/'));
+    $path = ltrim($path, '/');
+    $file = ROOT_PATH . '/public/assets/' . $path;
+    $version = is_file($file) ? (string) filemtime($file) : '1';
+
+    return url('/assets/' . $path) . '?v=' . $version;
 }
 
 
@@ -158,6 +162,7 @@ function role_label(string $role): string
         default     => 'Користувач',
     };
 }
+
 
 
 function nav_active(string $prefix): string

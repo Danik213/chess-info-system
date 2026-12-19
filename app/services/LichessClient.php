@@ -29,7 +29,8 @@ final class LichessClient
         $country = $profile['flag'] ?? $profile['country'] ?? null;
 
         return [
-            'lichess_id'       => (string) $raw['id'],
+            'platform'         => 'lichess',
+            'external_id'      => (string) $raw['id'],
             'username'         => (string) $raw['username'],
             'title'            => isset($raw['title']) ? mb_substr((string) $raw['title'], 0, 10) : null,
             'country'          => is_string($country) && $country !== '' ? mb_substr($country, 0, 5) : null,
@@ -45,12 +46,9 @@ final class LichessClient
     }
 
    
+        /** Виконати GET-запит. null означає 404. */
     private static function request(string $path): ?array
     {
-        if (!function_exists('curl_init')) {
-            throw new RuntimeException('На сервері не ввімкнено розширення cURL.');
-        }
-
         $base = rtrim((string) Env::get('LICHESS_API_URL', 'https://lichess.org/api'), '/');
 
         $headers = [
@@ -63,22 +61,7 @@ final class LichessClient
             $headers[] = 'Authorization: Bearer ' . $token;
         }
 
-        $ch = curl_init($base . $path);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 8,
-            CURLOPT_TIMEOUT        => 15,
-            CURLOPT_HTTPHEADER     => $headers,
-        ]);
-
-        $body = curl_exec($ch);
-
-        if ($body === false) {
-            self::log('cURL: ' . curl_error($ch));
-            throw new RuntimeException('Не вдалося з\'єднатися з Lichess. Перевірте інтернет-з\'єднання.');
-        }
-
-        $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        [$code, $body] = HttpClient::get($base . $path, $headers, 'Lichess');
 
         if ($code === 404) {
             return null;
@@ -89,11 +72,11 @@ final class LichessClient
         }
 
         if ($code !== 200) {
-            self::log('HTTP ' . $code . ' для ' . $path);
+            HttpClient::log('lichess: HTTP ' . $code . ' для ' . $path);
             throw new RuntimeException('Lichess повернув помилку (код ' . $code . '). Спробуйте пізніше.');
         }
 
-        $data = json_decode((string) $body, true);
+        $data = json_decode($body, true);
 
         if (!is_array($data)) {
             throw new RuntimeException('Lichess повернув некоректну відповідь.');
@@ -108,5 +91,37 @@ final class LichessClient
         if (is_dir($dir)) {
             error_log('[' . date('Y-m-d H:i:s') . '] lichess: ' . $message . PHP_EOL, 3, $dir . '/error.log');
         }
+    }
+        
+      
+    public static function getRatingHistory(string $username): array
+    {
+        $raw = self::request('/user/' . rawurlencode($username) . '/rating-history');
+
+        if ($raw === null) {
+            return [];
+        }
+
+        $names = ['Bullet' => 'bullet', 'Blitz' => 'blitz', 'Rapid' => 'rapid', 'Classical' => 'classical'];
+        $result = [];
+
+        foreach ($raw as $series) {
+            $speed = $names[$series['name'] ?? ''] ?? null;
+            if ($speed === null) {
+                continue;
+            }
+
+            foreach ($series['points'] ?? [] as $p) {
+                if (!is_array($p) || count($p) < 4) {
+                    continue;
+                }
+
+               
+                $date = sprintf('%04d-%02d-%02d', $p[0], $p[1] + 1, $p[2]);
+                $result[] = ['speed' => $speed, 'date' => $date, 'rating' => (int) $p[3]];
+            }
+        }
+
+        return $result;
     }
 }
