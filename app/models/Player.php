@@ -183,10 +183,29 @@ class Player extends Model
 
         foreach (self::ratingHistory($id) as $h) {
             if (in_array($h['speed'], self::SPEEDS, true)) {
-                $series[$h['speed']][] = [substr($h['played_at'], 0, 10), $h['rating']];
+                $series[$h['speed']][] = [$h['played_at'], $h['rating']];
             }
         }
 
         return $series;
+    }
+        
+    public static function ensureStub(string $platform, string $externalId, string $username, ?string $title): int
+    {
+        Database::run(
+            'INSERT INTO players (platform, external_id, username, title) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE title = COALESCE(title, VALUES(title))',
+            [
+                $platform,
+                mb_substr($externalId, 0, 40),
+                mb_substr($username, 0, 40),
+                $title !== null ? mb_substr($title, 0, 10) : null,
+            ]
+        );
+
+        return (int) Database::fetchValue(
+            'SELECT id FROM players WHERE platform = ? AND external_id = ?',
+            [$platform, mb_substr($externalId, 0, 40)]
+        );
     }
 }

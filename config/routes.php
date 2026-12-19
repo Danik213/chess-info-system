@@ -20,6 +20,7 @@ $router->post('/reset-password/{token}', 'AuthController@reset');
 
 $router->get('/players', 'PlayerController@index');
 $router->post('/players/lookup', 'PlayerController@lookup', ['auth' => true]);
+$router->post('/players/{id}/import', 'PlayerController@importGames', ['auth' => true]);
 $router->get('/players/{id}', 'PlayerController@show');
 
 

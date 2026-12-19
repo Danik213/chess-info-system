@@ -28,14 +28,19 @@ $profileUrl = $player['platform'] === 'chesscom'
             <a href="<?= e($profileUrl) ?>" target="_blank" rel="noopener">Профіль на <?= e($platformName) ?> ↗</a>
         </p>
     </div>
-
-    <?php if (Auth::check()): ?>
-        <form action="<?= e(url('/players/lookup')) ?>" method="post">
-            <?= Csrf::field() ?>
-            <input type="hidden" name="platform" value="<?= e($player['platform']) ?>">
-            <input type="hidden" name="username" value="<?= e($player['username']) ?>">
-            <button type="submit" class="btn btn-outline btn-sm">Оновити з <?= e($platformName) ?></button>
-        </form>
+        <?php if (Auth::check()): ?>
+        <div class="inline-form">
+            <form action="<?= e(url('/players/' . $player['id'] . '/import')) ?>" method="post">
+                <?= Csrf::field() ?>
+                <button type="submit" class="btn btn-primary btn-sm">Імпортувати партії</button>
+            </form>
+            <form action="<?= e(url('/players/lookup')) ?>" method="post">
+                <?= Csrf::field() ?>
+                <input type="hidden" name="platform" value="<?= e($player['platform']) ?>">
+                <input type="hidden" name="username" value="<?= e($player['username']) ?>">
+                <button type="submit" class="btn btn-outline btn-sm">Оновити з <?= e($platformName) ?></button>
+            </form>
+        </div>
     <?php endif; ?>
 </div>
 

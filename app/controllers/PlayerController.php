@@ -127,7 +127,7 @@ class PlayerController extends Controller
             }
 
             $data = array_map(
-                fn(array $p): array => ['x' => (int) strtotime($p[0] . ' 00:00:00 UTC') * 1000, 'y' => $p[1]],
+                fn(array $p): array => ['x' => (int) strtotime($p[0]) * 1000, 'y' => $p[1]],
                 $this->thin($points)
             );
 
@@ -178,5 +178,40 @@ class PlayerController extends Controller
         $a = $_SESSION['_lookups'] ?? ['count' => 0, 'first' => time()];
         $a['count']++;
         $_SESSION['_lookups'] = $a;
+    }
+        /** Імпорт останніх партій гравця з його платформи */
+    public function importGames(string $id): void
+    {
+        $player = $this->findOr404(Player::find((int) $id));
+        $back = '/players/' . $player['id'];
+
+        if ($this->limitReached()) {
+            flash('error', 'Забагато запитів до зовнішніх сервісів. Спробуйте за кілька хвилин.');
+            redirect($back);
+        }
+        $this->registerLookup();
+
+        set_time_limit(120);
+
+        $config = require ROOT_PATH . '/config/app.php';
+
+        try {
+            $r = ImportService::importPlayerGames($player, (int) $config['import_limit']);
+        } catch (RuntimeException $e) {
+            flash('error', $e->getMessage());
+            redirect($back);
+        } catch (Throwable $e) {
+            HttpClient::log('import: ' . $e->getMessage());
+            flash('error', 'Не вдалося імпортувати партії. Спробуйте пізніше.');
+            redirect($back);
+        }
+
+        if ($r['fetched'] === 0) {
+            flash('info', 'Платформа не повернула партій цього гравця (потрібні партії у форматах куля, бліц, рапід чи класика).');
+        } else {
+            flash('success', 'Знайдено партій: ' . $r['fetched'] . ' · додано нових: ' . $r['added'] . ' · уже були в базі: ' . $r['skipped'] . '.');
+        }
+
+        redirect($back);
     }
 }

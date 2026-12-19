@@ -1,10 +1,12 @@
 <?php
 declare(strict_types=1);
 
-
+/** Клієнт Lichess API. Методи кидають RuntimeException з текстом, зрозумілим користувачеві. */
 final class LichessClient
 {
+    private const SPEEDS = ['ultraBullet' => 'bullet', 'bullet' => 'bullet', 'blitz' => 'blitz', 'rapid' => 'rapid', 'classical' => 'classical'];
 
+    /** Профіль гравця у форматі таблиці players; null, якщо гравця немає або акаунт закрито */
     public static function getUser(string $username): ?array
     {
         $raw = self::request('/user/' . rawurlencode($username));
@@ -16,7 +18,6 @@ final class LichessClient
         $perfs = $raw['perfs'] ?? [];
         $count = $raw['count'] ?? [];
         $profile = $raw['profile'] ?? [];
-
 
         $rating = function (string $key) use ($perfs): ?int {
             $perf = $perfs[$key] ?? null;
@@ -45,14 +46,152 @@ final class LichessClient
         ];
     }
 
-   
-        /** Виконати GET-запит. null означає 404. */
+    /** Історія рейтингу (Lichess зараз може повертати порожній масив) */
+    public static function getRatingHistory(string $username): array
+    {
+        $raw = self::request('/user/' . rawurlencode($username) . '/rating-history');
+
+        if ($raw === null) {
+            return [];
+        }
+
+        $names = ['Bullet' => 'bullet', 'Blitz' => 'blitz', 'Rapid' => 'rapid', 'Classical' => 'classical'];
+        $result = [];
+
+        foreach ($raw as $series) {
+            $speed = $names[$series['name'] ?? ''] ?? null;
+            if ($speed === null) {
+                continue;
+            }
+
+            foreach ($series['points'] ?? [] as $p) {
+                if (is_array($p) && count($p) >= 4) {
+                    $date = sprintf('%04d-%02d-%02d', $p[0], $p[1] + 1, $p[2]);
+                    $result[] = ['speed' => $speed, 'date' => $date, 'rating' => (int) $p[3]];
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    /** Останні партії гравця у нормалізованому вигляді (найновіші першими) */
+    public static function getGames(string $username, int $limit): array
+    {
+        $query = http_build_query([
+            'max'      => max(1, $limit),
+            'moves'    => 'true',
+            'clocks'   => 'true',
+            'opening'  => 'true',
+            'perfType' => 'bullet,blitz,rapid,classical',
+        ]);
+
+        $body = self::requestRaw('/games/user/' . rawurlencode($username) . '?' . $query, 'application/x-ndjson');
+
+        if ($body === null || trim($body) === '') {
+            return [];
+        }
+
+        $games = [];
+
+        foreach (preg_split('/\R/', trim($body)) as $line) {
+            if ($line === '') {
+                continue;
+            }
+
+            $raw = json_decode($line, true);
+            $game = is_array($raw) ? self::normalizeGame($raw) : null;
+
+            if ($game !== null) {
+                $games[] = $game;
+            }
+        }
+
+        return $games;
+    }
+
+    private static function normalizeGame(array $raw): ?array
+    {
+        $status = (string) ($raw['status'] ?? '');
+        if (in_array($status, ['created', 'started', 'aborted', 'noStart'], true)) {
+            return null;
+        }
+
+        if (($raw['variant'] ?? 'standard') !== 'standard') {
+            return null;
+        }
+
+        $white = $raw['players']['white'] ?? [];
+        $black = $raw['players']['black'] ?? [];
+
+        // партії проти анонімів і комп'ютера пропускаємо
+        if (empty($white['user']['id']) || empty($black['user']['id'])) {
+            return null;
+        }
+
+        $moves = trim((string) ($raw['moves'] ?? ''));
+        if ($moves === '' || empty($raw['id'])) {
+            return null;
+        }
+
+        $winner = $raw['winner'] ?? null;
+        $result = $winner === 'white' ? '1-0' : ($winner === 'black' ? '0-1' : '1/2-1/2');
+
+        $side = fn(array $p): array => [
+            'external_id' => (string) $p['user']['id'],
+            'username'    => (string) ($p['user']['name'] ?? $p['user']['id']),
+            'title'       => isset($p['user']['title']) ? (string) $p['user']['title'] : null,
+            'rating'      => isset($p['rating']) ? (int) $p['rating'] : null,
+        ];
+
+        // Lichess віддає час у сотих частках секунди
+        $clocks = [];
+        foreach ($raw['clocks'] ?? [] as $c) {
+            $clocks[] = is_numeric($c) ? $c / 100 : 0;
+        }
+
+        return [
+            'external_id'     => (string) $raw['id'],
+            'white'           => $side($white),
+            'black'           => $side($black),
+            'result'          => $result,
+            'speed'           => self::SPEEDS[$raw['speed'] ?? ''] ?? 'other',
+            'clock_initial'   => isset($raw['clock']['initial']) ? (int) $raw['clock']['initial'] : null,
+            'clock_increment' => isset($raw['clock']['increment']) ? (int) $raw['clock']['increment'] : null,
+            'clocks'          => $clocks,
+            'eco'             => $raw['opening']['eco'] ?? null,
+            'opening'         => $raw['opening']['name'] ?? null,
+            'moves'           => $moves,
+            'termination'     => $status,
+            'played_at'       => (int) (($raw['createdAt'] ?? 0) / 1000),
+        ];
+    }
+
+    /** JSON-запит; null означає 404 */
     private static function request(string $path): ?array
+    {
+        $body = self::requestRaw($path, 'application/json');
+
+        if ($body === null) {
+            return null;
+        }
+
+        $data = json_decode($body, true);
+
+        if (!is_array($data)) {
+            throw new RuntimeException('Lichess повернув некоректну відповідь.');
+        }
+
+        return $data;
+    }
+
+    /** GET-запит; повертає тіло відповіді або null для 404 */
+    private static function requestRaw(string $path, string $accept): ?string
     {
         $base = rtrim((string) Env::get('LICHESS_API_URL', 'https://lichess.org/api'), '/');
 
         $headers = [
-            'Accept: application/json',
+            'Accept: ' . $accept,
             'User-Agent: ChessPassport-CourseWork/1.0',
         ];
 
@@ -76,52 +215,6 @@ final class LichessClient
             throw new RuntimeException('Lichess повернув помилку (код ' . $code . '). Спробуйте пізніше.');
         }
 
-        $data = json_decode($body, true);
-
-        if (!is_array($data)) {
-            throw new RuntimeException('Lichess повернув некоректну відповідь.');
-        }
-
-        return $data;
-    }
-
-    private static function log(string $message): void
-    {
-        $dir = ROOT_PATH . '/storage/logs';
-        if (is_dir($dir)) {
-            error_log('[' . date('Y-m-d H:i:s') . '] lichess: ' . $message . PHP_EOL, 3, $dir . '/error.log');
-        }
-    }
-        
-      
-    public static function getRatingHistory(string $username): array
-    {
-        $raw = self::request('/user/' . rawurlencode($username) . '/rating-history');
-
-        if ($raw === null) {
-            return [];
-        }
-
-        $names = ['Bullet' => 'bullet', 'Blitz' => 'blitz', 'Rapid' => 'rapid', 'Classical' => 'classical'];
-        $result = [];
-
-        foreach ($raw as $series) {
-            $speed = $names[$series['name'] ?? ''] ?? null;
-            if ($speed === null) {
-                continue;
-            }
-
-            foreach ($series['points'] ?? [] as $p) {
-                if (!is_array($p) || count($p) < 4) {
-                    continue;
-                }
-
-               
-                $date = sprintf('%04d-%02d-%02d', $p[0], $p[1] + 1, $p[2]);
-                $result[] = ['speed' => $speed, 'date' => $date, 'rating' => (int) $p[3]];
-            }
-        }
-
-        return $result;
+        return $body;
     }
 }
