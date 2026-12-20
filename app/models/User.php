@@ -52,4 +52,40 @@ class User extends Model
     {
         self::update($id, ['password_hash' => password_hash($password, PASSWORD_DEFAULT)]);
     }
+        public const ROLES = ['user', 'moderator', 'admin'];
+
+    
+    public static function listing(string $search, string $role, int $page, int $perPage): array
+    {
+        $where = ['1 = 1'];
+        $params = [];
+
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '%_\\') . '%';
+            $where[] = '(username LIKE ? OR email LIKE ?)';
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        if (in_array($role, self::ROLES, true)) {
+            $where[] = 'role = ?';
+            $params[] = $role;
+        }
+
+        $cond = implode(' AND ', $where);
+
+        $total = (int) Database::fetchValue("SELECT COUNT(*) FROM users WHERE {$cond}", $params);
+        $offset = max(0, ($page - 1) * $perPage);
+
+        $rows = Database::fetchAll(
+            "SELECT id, username, email, role, is_active, lichess_username, chesscom_username, created_at
+             FROM users
+             WHERE {$cond}
+             ORDER BY created_at DESC, id DESC
+             LIMIT " . (int) $perPage . ' OFFSET ' . (int) $offset,
+            $params
+        );
+
+        return ['rows' => $rows, 'total' => $total];
+    }
 }

@@ -58,7 +58,7 @@ if (Env::bool('APP_DEBUG')) {
 }
 
 Auth::init();
-
+Auth::sync();
 $router = new Router();
 require ROOT_PATH . '/config/routes.php';
 

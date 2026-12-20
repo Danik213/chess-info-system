@@ -266,4 +266,32 @@ class Player extends Model
             'black_points' => (float) ($row['black_points'] ?? 0),
         ];
     }
+       
+    public static function stale(string $scope, string $platform, int $limit): array
+    {
+        $empty = 'games_total = 0 AND rating_bullet IS NULL AND rating_blitz IS NULL
+                  AND rating_rapid IS NULL AND rating_classical IS NULL';
+
+        $where = $scope === 'stubs' ? $empty : "NOT ({$empty})";
+        $params = [];
+
+        if (isset(self::PLATFORMS[$platform])) {
+            $where .= ' AND platform = ?';
+            $params[] = $platform;
+        }
+
+        return Database::fetchAll(
+            "SELECT id, platform, external_id, username FROM players
+             WHERE {$where}
+             ORDER BY updated_at ASC, id ASC
+             LIMIT " . max(1, (int) $limit),
+            $params
+        );
+    }
+
+    /** Позначити, що гравця перевіряли (щоб не вибирати його знову одразу) */
+    public static function touch(int $id): void
+    {
+        Database::run('UPDATE players SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', [$id]);
+    }
 }

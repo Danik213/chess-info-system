@@ -97,7 +97,7 @@ class Opening extends Model
         ];
     }
 
-    /** Гравці, які найчастіше грають цей дебют */
+    
     public static function topPlayers(int $id, int $limit = 5): array
     {
         return Database::fetchAll(
@@ -112,5 +112,13 @@ class Opening extends Model
              LIMIT " . (int) $limit,
             [$id]
         );
+    }
+        
+    public static function exists(string $eco, string $name, int $exceptId = 0): bool
+    {
+        return (int) Database::fetchValue(
+            'SELECT COUNT(*) FROM openings WHERE eco = ? AND name = ? AND id <> ?',
+            [$eco, $name, $exceptId]
+        ) > 0;
     }
 }

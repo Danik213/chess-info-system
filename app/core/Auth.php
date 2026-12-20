@@ -135,4 +135,30 @@ final class Auth
             $_SESSION['user']['email'] = $user['email'];
         }
     }
+        
+    public static function sync(): void
+    {
+        if (!self::check()) {
+            return;
+        }
+
+        $row = Database::fetchOne(
+            'SELECT id, username, email, role, is_active FROM users WHERE id = ? LIMIT 1',
+            [self::id()]
+        );
+
+        if ($row === null || (int) $row['is_active'] !== 1) {
+            self::logout();
+            self::init();
+            flash('error', 'Сесію завершено: акаунт недоступний.');
+            return;
+        }
+
+        $_SESSION['user'] = [
+            'id'       => (int) $row['id'],
+            'username' => $row['username'],
+            'email'    => $row['email'],
+            'role'     => $row['role'],
+        ];
+    }
 }

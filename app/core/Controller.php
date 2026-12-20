@@ -1,27 +1,26 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Базовий контролер
- */
+
 abstract class Controller
 {
    
-    protected function render(string $view, array $data = [], string $title = ''): void
+    
+    protected function render(string $__view, array $__data = [], string $__title = ''): void
     {
-        $file = __DIR__ . '/../views/' . $view . '.php';
+        $__file = __DIR__ . '/../views/' . $__view . '.php';
 
-        if (!is_file($file)) {
-            throw new RuntimeException('Вигляд не знайдено: ' . $view);
+        if (!is_file($__file)) {
+            throw new RuntimeException('Вигляд не знайдено: ' . $__view);
         }
 
-        $pageTitle = $title !== '' ? $title . ' | ' . Env::get('APP_NAME', 'Chess Info System')
-                                   : Env::get('APP_NAME', 'Chess Info System');
+        $appName = Env::get('APP_NAME', 'Chess Info System');
+        $pageTitle = $__title !== '' ? $__title . ' | ' . $appName : $appName;
 
-        extract($data, EXTR_SKIP);
+        extract($__data, EXTR_SKIP);
 
         require __DIR__ . '/../views/layouts/header.php';
-        require $file;
+        require $__file;
         require __DIR__ . '/../views/layouts/footer.php';
     }
 
