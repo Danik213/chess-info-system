@@ -54,6 +54,11 @@ class Game extends Model
             $params[] = (int) $f['player_id'];
             $params[] = (int) $f['player_id'];
         }
+        if (!empty($f['versus']) && is_array($f['versus']) && count($f['versus']) === 2) {
+            [$x, $y] = array_map('intval', array_values($f['versus']));
+            $where[] = '((g.white_player_id = ? AND g.black_player_id = ?) OR (g.white_player_id = ? AND g.black_player_id = ?))';
+            array_push($params, $x, $y, $y, $x);
+        }
 
         $q = trim((string) ($f['q'] ?? ''));
         if ($q !== '') {
@@ -103,5 +108,28 @@ class Game extends Model
             'SELECT * FROM games WHERE platform = ? AND external_id = ? LIMIT 1',
             [$platform, $externalId]
         );
+    }
+ 
+    public static function headToHead(int $a, int $b): array
+    {
+        $row = Database::fetchOne(
+            "SELECT COUNT(*) AS games,
+                    SUM(CASE WHEN (white_player_id = ? AND result = '1-0')
+                              OR (black_player_id = ? AND result = '0-1') THEN 1 ELSE 0 END) AS a_wins,
+                    SUM(CASE WHEN result = '1/2-1/2' THEN 1 ELSE 0 END) AS draws,
+                    SUM(CASE WHEN (white_player_id = ? AND result = '0-1')
+                              OR (black_player_id = ? AND result = '1-0') THEN 1 ELSE 0 END) AS b_wins
+             FROM games
+             WHERE (white_player_id = ? AND black_player_id = ?)
+                OR (white_player_id = ? AND black_player_id = ?)",
+            [$a, $a, $a, $a, $a, $b, $b, $a]
+        );
+
+        return [
+            'games'  => (int) ($row['games'] ?? 0),
+            'a_wins' => (int) ($row['a_wins'] ?? 0),
+            'draws'  => (int) ($row['draws'] ?? 0),
+            'b_wins' => (int) ($row['b_wins'] ?? 0),
+        ];
     }
 }

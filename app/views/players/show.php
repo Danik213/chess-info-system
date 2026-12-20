@@ -28,6 +28,7 @@ $profileUrl = $player['platform'] === 'chesscom'
             <a href="<?= e($profileUrl) ?>" target="_blank" rel="noopener">Профіль на <?= e($platformName) ?> ↗</a>
         </p>
     </div>
+        <a href="<?= e(url('/compare?a=' . $player['id'])) ?>" class="btn btn-outline btn-sm">Порівняти з іншим</a>
         <?php if (Auth::check()): ?>
         <div class="inline-form">
             <form action="<?= e(url('/players/' . $player['id'] . '/import')) ?>" method="post">

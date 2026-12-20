@@ -303,3 +303,4 @@ textarea { min-height: 110px; resize: vertical; }
     .game-layout { grid-template-columns: 1fr; }
 }
 .stack { display: grid; gap: 16px; }
+td.better { color: var(--accent); font-weight: 700; }

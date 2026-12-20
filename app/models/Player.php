@@ -228,4 +228,42 @@ class Player extends Model
             [$userId, $playerId, $userId]
         );
     }
+        /** Гравці для вибору у формі порівняння (з рейтингом, плюс обов'язково вказані id) */
+    public static function selectable(array $includeIds = []): array
+    {
+        $ids = array_values(array_filter(array_map('intval', $includeIds), fn(int $i): bool => $i > 0));
+        $extra = $ids ? ' OR id IN (' . implode(',', $ids) . ')' : '';
+
+        return Database::fetchAll(
+            'SELECT id, username, platform
+             FROM players
+             WHERE rating_bullet IS NOT NULL OR rating_blitz IS NOT NULL
+                OR rating_rapid IS NOT NULL OR rating_classical IS NOT NULL' . $extra . '
+             ORDER BY username ASC
+             LIMIT 500'
+        );
+    }
+
+    public static function localStats(int $id): array
+    {
+        $row = Database::fetchOne(
+            "SELECT
+                SUM(CASE WHEN white_player_id = ? THEN 1 ELSE 0 END) AS white_games,
+                SUM(CASE WHEN white_player_id = ?
+                         THEN (CASE result WHEN '1-0' THEN 1 WHEN '1/2-1/2' THEN 0.5 ELSE 0 END) ELSE 0 END) AS white_points,
+                SUM(CASE WHEN black_player_id = ? THEN 1 ELSE 0 END) AS black_games,
+                SUM(CASE WHEN black_player_id = ?
+                         THEN (CASE result WHEN '0-1' THEN 1 WHEN '1/2-1/2' THEN 0.5 ELSE 0 END) ELSE 0 END) AS black_points
+             FROM games
+             WHERE white_player_id = ? OR black_player_id = ?",
+            [$id, $id, $id, $id, $id, $id]
+        );
+
+        return [
+            'white_games'  => (int) ($row['white_games'] ?? 0),
+            'white_points' => (float) ($row['white_points'] ?? 0),
+            'black_games'  => (int) ($row['black_games'] ?? 0),
+            'black_points' => (float) ($row['black_points'] ?? 0),
+        ];
+    }
 }
